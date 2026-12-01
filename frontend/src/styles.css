@@ -269,11 +269,20 @@ a {
 .auth-card label {
   font-weight: 700;
 }
-.auth-card input {
+.auth-card input:not([type="checkbox"]) {
   width: 100%;
   border: 1px solid #b8c9cc;
   border-radius: 7px;
   padding: 12px 14px;
+}
+.auth-card .auth-remember-device {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-weight: 500;
+}
+.auth-remember-device input {
+  accent-color: var(--teal);
 }
 .auth-card form button {
   justify-content: center;

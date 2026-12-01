@@ -25,7 +25,9 @@ public sealed class BrowserSessionRepository(HockeyDbContext database) : IBrowse
         await database.BrowserSessions.Where(s => s.IdHash == session.IdHash && s.RefreshLeaseUntil == leaseUntil)
             .ExecuteUpdateAsync(s => s.SetProperty(row => row.ProtectedTokens, session.ProtectedTokens)
                 .SetProperty(row => row.AccessExpiresAt, session.AccessExpiresAt)
-                .SetProperty(row => row.IdleExpiresAt, session.IdleExpiresAt)
+                .SetProperty(row => row.IdleExpiresAt, row => row.IdleExpiresAt > session.IdleExpiresAt
+                    ? row.IdleExpiresAt
+                    : session.IdleExpiresAt)
                 .SetProperty(row => row.RefreshLeaseUntil, 0L), ct) == 1;
 
     public async Task TouchAsync(string hash, long now, long idleExpiresAt, CancellationToken ct) =>

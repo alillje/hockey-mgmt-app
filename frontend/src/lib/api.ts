@@ -55,7 +55,7 @@ export async function getBrowserSession(): Promise<BrowserSession> {
 
 export const authApi = {
   sendEmail: (email: string) => request<void>("/auth/email", "POST", { email }),
-  verify: (body: { email: string; code: string }) =>
+  verify: (body: { email: string; code: string; rememberDevice?: boolean }) =>
     request<void>("/auth/verify", "POST", body),
   logout: () => request<void>("/auth/logout", "POST"),
 };

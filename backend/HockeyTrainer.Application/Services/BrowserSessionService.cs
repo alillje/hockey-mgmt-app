@@ -19,11 +19,23 @@ public sealed class BrowserSessionService(
 {
     public const string RefreshPendingTitle = "Session refresh in progress";
     private long Now => timeProvider.GetUtcNow().ToUnixTimeSeconds();
-    private long IdleExpiry => Now + options.Value.IdleHours * 3600L;
+    // The full ID, including its policy prefix, is hashed. Changing the prefix
+    // produces a different lookup key and cannot upgrade an existing session.
+    private const string RememberedPrefix = "r1.";
+    private const int RememberedIdleDays = 30;
+    private const int RememberedMaximumDays = 90;
 
-    public async Task<string> CreateAsync(SessionTokens tokens, CancellationToken ct)
+    public TimeSpan CookieLifetime(bool rememberDevice) =>
+        TimeSpan.FromDays(rememberDevice ? RememberedMaximumDays : options.Value.MaximumDays);
+
+    private long IdleExpiry(bool rememberDevice) =>
+        Now + (rememberDevice ? RememberedIdleDays * 86400L : options.Value.IdleHours * 3600L);
+
+    public async Task<string> CreateAsync(SessionTokens tokens, CancellationToken ct, bool rememberDevice = false)
     {
-        var id = Convert.ToHexString(RandomNumberGenerator.GetBytes(32));
+        var id = (rememberDevice ? RememberedPrefix : string.Empty)
+            + Convert.ToHexString(RandomNumberGenerator.GetBytes(32));
+        var absoluteExpiry = Now + (long)CookieLifetime(rememberDevice).TotalSeconds;
         await browserSessionRepository.DeleteExpiredAsync(Now, ct);
         await browserSessionRepository.AddAsync(new BrowserSession
         {
@@ -32,8 +44,8 @@ public sealed class BrowserSessionService(
             Email = tokens.Email,
             ProtectedTokens = sessionTokenProtector.Protect(tokens),
             AccessExpiresAt = tokens.ExpiresAt,
-            AbsoluteExpiresAt = Now + options.Value.MaximumDays * 86400L,
-            IdleExpiresAt = IdleExpiry
+            AbsoluteExpiresAt = absoluteExpiry,
+            IdleExpiresAt = Math.Min(IdleExpiry(rememberDevice), absoluteExpiry)
         }, ct);
 
         return id;
@@ -41,7 +53,9 @@ public sealed class BrowserSessionService(
 
     public async Task<BrowserSession?> AuthenticateAsync(string id, CancellationToken ct, bool refresh = true)
     {
-        if (id.Length != 64 || !id.All(Uri.IsHexDigit))
+        var rememberDevice = id.StartsWith(RememberedPrefix, StringComparison.Ordinal);
+        var randomPart = rememberDevice ? id[RememberedPrefix.Length..] : id;
+        if (randomPart.Length != 64 || !randomPart.All(Uri.IsHexDigit))
         {
             return null;
         }
@@ -63,7 +77,7 @@ public sealed class BrowserSessionService(
             }
             if (!refresh || session.AccessExpiresAt > Now + 60)
             {
-                await browserSessionRepository.TouchAsync(hash, Now, IdleExpiry, ct);
+                await browserSessionRepository.TouchAsync(hash, Now, Math.Min(IdleExpiry(rememberDevice), session.AbsoluteExpiresAt), ct);
 
                 return session;
             }
@@ -98,7 +112,7 @@ public sealed class BrowserSessionService(
                 }
                 session.ProtectedTokens = sessionTokenProtector.Protect(refreshed);
                 session.AccessExpiresAt = refreshed.ExpiresAt;
-                session.IdleExpiresAt = IdleExpiry;
+                session.IdleExpiresAt = Math.Min(IdleExpiry(rememberDevice), session.AbsoluteExpiresAt);
                 if (!await browserSessionRepository.SaveRefreshAsync(session, lease, refreshTimeout.Token))
                 {
                     return null;

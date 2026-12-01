@@ -10,6 +10,7 @@ export default function SignInForm({
 }) {
   const [email, setEmail] = useState("");
   const [code, setCode] = useState("");
+  const [rememberDevice, setRememberDevice] = useState(false);
   const [sent, setSent] = useState(false);
   const [busy, setBusy] = useState(false);
   const [retryAt, setRetryAt] = useState(0);
@@ -57,7 +58,11 @@ export default function SignInForm({
     setBusy(true);
     setError("");
     try {
-      await authApi.verify({ email: email.trim(), code: code.trim() });
+      await authApi.verify({
+        email: email.trim(),
+        code: code.trim(),
+        ...(rememberDevice && { rememberDevice: true }),
+      });
       await onSignedIn();
     } catch (reason) {
       setError(
@@ -122,6 +127,17 @@ export default function SignInForm({
             />
           </>
         )}
+        {sent && (
+          <label className="auth-remember-device">
+            <input
+              type="checkbox"
+              checked={rememberDevice}
+              onChange={(event) => setRememberDevice(event.target.checked)}
+              disabled={busy}
+            />
+            Keep me signed in on this device
+          </label>
+        )}
         <button
           className="button primary"
           type="submit"
@@ -157,6 +173,7 @@ export default function SignInForm({
             disabled={busy}
             onClick={() => {
               setSent(false);
+              setRememberDevice(false);
               setCode("");
               setError("");
               setNotice("");

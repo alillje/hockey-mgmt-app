@@ -1,13 +1,11 @@
 using HockeyTrainer.Api.Authentication;
 using HockeyTrainer.Api.Contracts;
 using HockeyTrainer.Application.Authentication;
-using HockeyTrainer.Application.Configuration;
 using HockeyTrainer.Application.Services;
 using Microsoft.AspNetCore.Antiforgery;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.RateLimiting;
-using Microsoft.Extensions.Options;
 
 namespace HockeyTrainer.Api.Controllers;
 
@@ -46,10 +44,10 @@ public sealed class SessionController(IWebHostEnvironment environment) : Control
     public async Task<IActionResult> Verify(VerifySignInRequest request,
         [FromServices] ISessionIdentityProvider sessionIdentityProvider,
         [FromServices] BrowserSessionService browserSessionService,
-        [FromServices] IOptions<BrowserSessionOptions> options, CancellationToken ct)
+        CancellationToken ct)
     {
         var tokens = await sessionIdentityProvider.VerifyAsync(request.Email.Trim(), request.Code, ct);
-        var id = await browserSessionService.CreateAsync(tokens, ct);
+        var id = await browserSessionService.CreateAsync(tokens, ct, request.RememberDevice);
         // Replace any prior browser session. A new ID is generated after every successful sign-in.
         var name = BrowserSessionHandler.CookieName(environment.IsDevelopment());
         var previous = Request.Cookies[name];
@@ -58,7 +56,7 @@ public sealed class SessionController(IWebHostEnvironment environment) : Control
             await browserSessionService.SignOutAsync(previous, ct);
         }
         var cookie = SessionCookies.Options(environment);
-        cookie.MaxAge = TimeSpan.FromDays(options.Value.MaximumDays);
+        cookie.MaxAge = browserSessionService.CookieLifetime(request.RememberDevice);
         Response.Cookies.Append(name, id, cookie);
 
         return NoContent();

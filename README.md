@@ -24,7 +24,7 @@ The published app enforces a Content Security Policy and browser security header
 
 The sign-in screen links to the public drawing and animation demo at `/draw-drill` through **Try the drill editor**. Demo edits live in memory until you leave or reload. Saving drills and exporting PDFs or GIFs are available in the registered workspace. The old `/try` and `/about` addresses redirect to `/draw-drill`.
 
-Email sign-in uses email codes through backend-managed sessions. Supabase tokens stay encrypted on the server; the browser receives an HttpOnly session cookie. See [backend session setup](docs/backend-sessions.md) for the required email-template change, session settings, migration and deployment sequence.
+Email sign-in uses email codes through backend-managed sessions. Select **Keep me signed in on this device** on a personal device to extend sign-in for up to 90 days, with expiry after 30 days of inactivity. Supabase tokens stay encrypted on the server; the browser receives an HttpOnly session cookie. See [backend session setup](docs/backend-sessions.md) for the required email-template change, session settings, migration and deployment sequence.
 
 Temporary session refresh waits recover automatically through bounded retries. Page navigation loads independently of session refresh so an interrupted refresh does not replace the page with an API error. This recovery update requires an application release only.
 
