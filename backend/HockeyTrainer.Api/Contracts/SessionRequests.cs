@@ -7,4 +7,5 @@ public sealed record SendSignInEmailRequest(
 
 public sealed record VerifySignInRequest(
     [Required, EmailAddress, StringLength(254)] string Email,
-    [Required, RegularExpression("^[0-9]{6,10}$")] string Code);
+    [Required, RegularExpression("^[0-9]{6,10}$")] string Code,
+    bool RememberDevice = false);

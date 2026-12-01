@@ -1,5 +1,7 @@
 # Hockey Trainer Management — delivery checklist
 
+- [x] Offer remembered sign-in with 30 days of inactivity and a 90-day hard limit. Verified opt-in during email code sign-in, renewal on day 29, and expiry on day 90.
+
 - [x] Run independent pass exchanges in one animation step. Verified that two skaters can each exchange a separate puck with a stationary player, save the drill, and see both pucks in flight during playback.
 
 - [x] Time passes between moving and stationary players. Verified the skater can exchange separate pucks with two stations along one skating route and save the animation in the browser.

@@ -6,6 +6,8 @@ using HockeyTrainer.Application.Services;
 using HockeyTrainer.Application.Authentication;
 using HockeyTrainer.Infrastructure.Data;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.AspNetCore.Mvc.Testing;
+using Microsoft.AspNetCore.TestHost;
 using Microsoft.Extensions.DependencyInjection;
 using Xunit;
 
@@ -13,6 +15,63 @@ namespace HockeyTrainer.Api.Tests;
 
 public sealed class SessionSecurityTests
 {
+    [Fact]
+    public async Task RememberedBrowserExtendsFromDay29ButExpiresAtDay90()
+    {
+        using var app = new AuthenticationTests.AuthenticatedApplication();
+        var clock = new SessionTestClock(DateTimeOffset.UtcNow);
+        using var timedApp = app.WithWebHostBuilder(builder =>
+            builder.ConfigureTestServices(services => services.AddSingleton<TimeProvider>(clock)));
+        var clientOptions = new WebApplicationFactoryClientOptions
+        {
+            BaseAddress = new Uri("https://localhost")
+        };
+        using var remembered = timedApp.CreateClient(clientOptions);
+        using var standard = timedApp.CreateClient(clientOptions);
+        await SetCsrfAsync(remembered);
+        await SetCsrfAsync(standard);
+        using var longSignIn = await remembered.PostAsJsonAsync("/api/auth/verify",
+            new { email = "coach@example.com", code = "123456", rememberDevice = true });
+        using var shortSignIn = await standard.PostAsJsonAsync("/api/auth/verify",
+            new { email = "coach@example.com", code = "123456" });
+        Assert.Equal(HttpStatusCode.NoContent, longSignIn.StatusCode);
+        Assert.Equal(HttpStatusCode.NoContent, shortSignIn.StatusCode);
+        Assert.Contains(longSignIn.Headers.GetValues("Set-Cookie"),
+            cookie => cookie.Contains("max-age=7776000", StringComparison.OrdinalIgnoreCase));
+        Assert.Contains(shortSignIn.Headers.GetValues("Set-Cookie"),
+            cookie => cookie.Contains("max-age=604800", StringComparison.OrdinalIgnoreCase));
+
+        using var scope = timedApp.Services.CreateScope();
+        var database = scope.ServiceProvider.GetRequiredService<HockeyDbContext>();
+        var signIn = clock.GetUtcNow();
+        var cap = signIn.AddDays(90).ToUnixTimeSeconds();
+        var longSession = database.BrowserSessions.AsNoTracking().Where(row => row.AbsoluteExpiresAt == cap);
+        Assert.Equal(signIn.AddDays(30).ToUnixTimeSeconds(), (await longSession.SingleAsync()).IdleExpiresAt);
+
+        clock.UtcNow = signIn.AddDays(29);
+        Assert.True((await remembered.GetFromJsonAsync<JsonElement>("/api/auth/session")).GetProperty("authenticated").GetBoolean());
+        Assert.Equal(signIn.AddDays(59).ToUnixTimeSeconds(), (await longSession.SingleAsync()).IdleExpiresAt);
+        Assert.Equal(HttpStatusCode.Unauthorized, (await standard.GetAsync("/api/workspace")).StatusCode);
+
+        foreach (var day in new[] { 58, 87 })
+        {
+            clock.UtcNow = signIn.AddDays(day);
+            Assert.True((await remembered.GetFromJsonAsync<JsonElement>("/api/auth/session")).GetProperty("authenticated").GetBoolean());
+        }
+
+        Assert.Equal(cap, (await longSession.SingleAsync()).IdleExpiresAt);
+        clock.UtcNow = signIn.AddDays(90);
+        Assert.Equal(HttpStatusCode.Unauthorized, (await remembered.GetAsync("/api/workspace")).StatusCode);
+        Assert.False(await longSession.AnyAsync());
+    }
+
+    private sealed class SessionTestClock(DateTimeOffset utcNow) : TimeProvider
+    {
+        public DateTimeOffset UtcNow { get; set; } = utcNow;
+
+        public override DateTimeOffset GetUtcNow() => UtcNow;
+    }
+
     [Fact]
     public async Task CleanupCannotReleaseAnotherOwnersReservationOrRecreateDeletedSession()
     {

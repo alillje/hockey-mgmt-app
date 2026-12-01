@@ -42,6 +42,7 @@ test("email code sign-in uses backend CSRF and never stores Supabase credentials
     expect(route.request().postDataJSON()).toEqual({
       email: "coach@example.com",
       code: "123456",
+      ...(verifies === 1 && { rememberDevice: true }),
     });
     verifies++;
     if (verifies === 1)
@@ -62,6 +63,9 @@ test("email code sign-in uses backend CSRF and never stores Supabase credentials
   await page.getByLabel("Sign-in code").fill("123 456");
   await page.getByRole("button", { name: "Sign in", exact: true }).click();
   await expect(page.getByRole("alert")).toContainText("invalid or has expired");
+  await page
+    .getByRole("checkbox", { name: "Keep me signed in on this device" })
+    .check();
   await page.getByRole("button", { name: "Sign in", exact: true }).click();
   await expect(
     page.getByRole("heading", { name: "Drills and practice plans" }),

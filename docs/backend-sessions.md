@@ -18,6 +18,10 @@ Suggested subject: **Your Ice Work sign-in code: {{ .Token }}**.
 
 Remove sign-in buttons, ConfirmationURL/TokenHash links and fallback URLs from the template. No callback URL or redirect setting is needed for OTP. Existing Supabase redirect allowlist entries can stay, but this app no longer uses them. Old callback URLs discard their link credentials and show code sign-in; the backend rejects token-hash-only verification requests. Do not log codes, cookies or Supabase tokens.
 
+## Remember this device
+
+On the code entry screen, select **Keep me signed in on this device** for a personal browser. Its server session expires 30 days after its last authenticated request or 90 days after sign-in, whichever is earlier. The cookie has the same 90-day hard limit. An existing or unremembered session uses the standard limits below. Each browser renews its own idle deadline. The session ID includes a versioned prefix for remembered sessions and the database hashes the entire ID, so this release requires no schema migration.
+
 ## Configuration and storage
 
 | Setting | Local default | Azure configuration managed by Bicep |

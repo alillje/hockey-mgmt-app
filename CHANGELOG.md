@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Offer remembered sign-in on personal browsers with a 30-day inactivity window and a 90-day maximum.
+
 - Run independent pass exchanges with separate players and pucks in the same animation step.
 
 - Time passes between moving and stationary players and let a skater exchange pucks at multiple stations along one route.
